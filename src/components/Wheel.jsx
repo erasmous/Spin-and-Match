@@ -9,6 +9,15 @@ function polarToCartesian(cx, cy, radius, angle) {
   };
 }
 
+const FESTIVE_COLORS = [
+  "#B91C1C", // Crimson Red
+  "#15803D", // Christmas Pine Green
+  "#B45309", // Warm Amber Gold
+  "#991B1B", // Deep Berry Red
+  "#047857", // Emerald Green
+  "#C2410C"  // Festive Burnt Orange
+];
+
 export default function Wheel({ names, rotation }) {
   const segments = useMemo(() => {
     const count = names.length;
@@ -18,12 +27,12 @@ export default function Wheel({ names, rotation }) {
       const start = -90 + index * angle;
       const end = start + angle;
 
-      const startPoint = polarToCartesian(200, 200, 185, start);
-      const endPoint = polarToCartesian(200, 200, 185, end);
+      const startPoint = polarToCartesian(200, 200, 182, start);
+      const endPoint = polarToCartesian(200, 200, 182, end);
       const labelPoint = polarToCartesian(
         200,
         200,
-        120,
+        118,
         start + angle / 2
       );
 
@@ -32,7 +41,7 @@ export default function Wheel({ names, rotation }) {
       return {
         name,
         path: `M 200 200 L ${startPoint.x} ${startPoint.y}
-          A 185 185 0 ${largeArc} 1 ${endPoint.x} ${endPoint.y} Z`,
+          A 182 182 0 ${largeArc} 1 ${endPoint.x} ${endPoint.y} Z`,
         labelX: labelPoint.x,
         labelY: labelPoint.y,
         angle: start + angle / 2
@@ -56,28 +65,23 @@ export default function Wheel({ names, rotation }) {
           willChange: "transform"
         }}
       >
-        <circle cx="200" cy="200" r="193" fill="#17152B" />
+        {/* Outer Gold & Dark Wood Rim */}
+        <circle cx="200" cy="200" r="196" fill="#FACC15" />
+        <circle cx="200" cy="200" r="189" fill="#23120B" />
 
         {segments.map((segment, index) => (
           <g key={index}>
             <path
               d={segment.path}
-              fill={[
-                "#7C3AED",
-                "#2563EB",
-                "#0891B2",
-                "#059669",
-                "#D97706",
-                "#DB2777"
-              ][index % 6]}
-              stroke="#FFFFFF"
+              fill={FESTIVE_COLORS[index % FESTIVE_COLORS.length]}
+              stroke="#FDE68A"
               strokeWidth="2"
             />
 
             <text
               x={segment.labelX}
               y={segment.labelY}
-              fill="white"
+              fill="#FFFBEB"
               fontSize={fontSize}
               fontWeight="bold"
               textAnchor="middle"
@@ -91,8 +95,10 @@ export default function Wheel({ names, rotation }) {
           </g>
         ))}
 
-        <circle cx="200" cy="200" r="25" fill="#FFFFFF" />
-        <circle cx="200" cy="200" r="16" fill="#17152B" />
+        {/* Center Gift Medallion */}
+        <circle cx="200" cy="200" r="28" fill="#FACC15" />
+        <circle cx="200" cy="200" r="20" fill="#991B1B" />
+        <circle cx="200" cy="200" r="8" fill="#FDE68A" />
       </svg>
     </div>
   );

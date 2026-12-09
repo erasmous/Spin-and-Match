@@ -10,6 +10,7 @@ export default function ParticipantPage() {
   const [participant, setParticipant] = useState(null);
   const [names, setNames] = useState([]);
   const [result, setResult] = useState(null);
+  const [partnerWishlist, setPartnerWishlist] = useState("");
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
 
@@ -31,6 +32,7 @@ export default function ParticipantPage() {
 
         if (data.status === "COMPLETED" && data.partner) {
           setResult(data.partner);
+          setPartnerWishlist(data.partnerWishlist || "Surprise me / Anything!");
         }
       } catch (err) {
         setError(err.message);
@@ -52,14 +54,12 @@ export default function ParticipantPage() {
     setError("");
     setSpinning(true);
 
-    // Phase 1: Smooth acceleration from 0 up to cruising speed (22 deg/frame)
-    // Keeps spinning seamlessly until the server responds—never stops mid-spin!
     let velocity = 0.5;
     const maxVelocity = 22;
     let lastTime = performance.now();
 
     function spinLoop(now) {
-      const dt = Math.min((now - lastTime) / 16.67, 2); // normalize to 60fps
+      const dt = Math.min((now - lastTime) / 16.67, 2);
       lastTime = now;
 
       velocity = Math.min(maxVelocity, velocity + 0.35 * dt);
@@ -74,15 +74,16 @@ export default function ParticipantPage() {
     try {
       const response = await spinWheel(token);
       const index = names.indexOf(response.partner);
+      const wishlistText = response.partnerWishlist || "Surprise me / Anything!";
 
       if (index === -1) {
         cancelAnimationFrame(rafRef.current);
         setResult(response.partner);
+        setPartnerWishlist(wishlistText);
         setSpinning(false);
         return;
       }
 
-      // Calculate exact landing angle from wherever the wheel currently is
       const segmentAngle = 360 / names.length;
       const sliceCenterFromTop = index * segmentAngle + segmentAngle / 2;
       const desiredMod = ((360 - sliceCenterFromTop) % 360 + 360) % 360;
@@ -91,10 +92,9 @@ export default function ParticipantPage() {
       const currentMod = ((currentAngle % 360) + 360) % 360;
       const deltaToTarget = (desiredMod - currentMod + 360) % 360;
 
-      // Add 4 full rotations + exact delta so it decelerates smoothly to a stop
       const startAngle = currentAngle;
       const totalTravel = 360 * 4 + deltaToTarget;
-      const decelDuration = 4200; // ms
+      const decelDuration = 4200;
       const decelStart = performance.now();
 
       cancelAnimationFrame(rafRef.current);
@@ -103,7 +103,6 @@ export default function ParticipantPage() {
         const elapsed = now - decelStart;
         const t = Math.min(elapsed / decelDuration, 1);
 
-        // Quartic ease-out: matches cruising speed at t=0, glides to a gentle stop at t=1
         const easeOut = 1 - Math.pow(1 - t, 4);
         const nextAngle = startAngle + totalTravel * easeOut;
 
@@ -113,9 +112,9 @@ export default function ParticipantPage() {
         if (t < 1) {
           rafRef.current = requestAnimationFrame(decelerateLoop);
         } else {
-          // Brief 600ms pause so the user sees the pointer resting on their match
           setTimeout(() => {
             setResult(response.partner);
+            setPartnerWishlist(wishlistText);
             setSpinning(false);
           }, 600);
         }
@@ -130,7 +129,7 @@ export default function ParticipantPage() {
   }
 
   if (loading) {
-    return <main className="center-screen">Loading your invitation...</main>;
+    return <main className="center-screen">🎄 Loading your party invitation...</main>;
   }
 
   if (error && !participant) {
@@ -145,25 +144,37 @@ export default function ParticipantPage() {
   return (
     <main className="participant-page">
       <header className="app-header">
-        <h1>SPIN & MATCH</h1>
-        <p>The perfect match awaits!</p>
+        <div className="event-ribbon">🎄 JADE VILLAS FRIENDS 🎄</div>
+        <h1>ALL BOYS YEAR END PARTY</h1>
+        <p>Exchange Gift Roulette • Dec 19, 2026 • Tatay Kap Kubo</p>
       </header>
 
       <section className="participant-card">
-        <p className="eyebrow">WELCOME PARTICIPANT</p>
+        <p className="eyebrow">🎅 WELCOME TO THE DRAW</p>
 
         <h2>{participant.name}</h2>
 
         {result ? (
           <div className="result-card">
-            <p>YOUR MATCH IS</p>
+            <div className="gift-badge">🎁 YOUR EXCHANGE GIFT RECIPIENT</div>
             <h1>{result}</h1>
-            <p>Your result has been recorded successfully.</p>
+
+            <div className="wishlist-box">
+              <span className="wishlist-label">✨ WISHLIST GIFT</span>
+              <p className="wishlist-text">“{partnerWishlist}”</p>
+            </div>
+
+            <p className="gift-reminder">
+              Gift Budget: <strong>Php 500</strong> • See you at Tatay Kap Kubo (Blk 18) on Dec 19!
+            </p>
+            <p className="recorded-note">
+              🤫 Keep it a secret! Your draw has been recorded.
+            </p>
           </div>
         ) : (
           <>
             <p className="instruction">
-              Ready to discover your partner?
+              Spin the wheel to randomly pick who you’ll be giving your <strong>Php 500 Exchange Gift</strong> to!
             </p>
 
             <Wheel names={names} rotation={rotation} />
@@ -173,7 +184,7 @@ export default function ParticipantPage() {
               onClick={handleSpin}
               disabled={spinning || names.length < 2}
             >
-              {spinning ? "SPINNING..." : "SPIN THE WHEEL"}
+              {spinning ? "🎄 SPINNING..." : "🎁 SPIN FOR EXCHANGE GIFT"}
             </button>
 
             {error && <p className="error">{error}</p>}
