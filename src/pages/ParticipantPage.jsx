@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { spinWheel, getParticipant } from "../services/api";
 import Wheel from "../components/Wheel";
@@ -11,11 +10,14 @@ export default function ParticipantPage() {
   const [participant, setParticipant] = useState(null);
   const [names, setNames] = useState([]);
   const [result, setResult] = useState(null);
+  const [pendingResult, setPendingResult] = useState(null);
   const [rotation, setRotation] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [spinning, setSpinning] = useState(false);
   const [error, setError] = useState("");
+
+  const fallbackTimerRef = useRef(null);
 
   useEffect(() => {
     async function initialize() {
@@ -38,10 +40,14 @@ export default function ParticipantPage() {
     }
 
     initialize();
+
+    return () => {
+      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+    };
   }, [token]);
 
   async function handleSpin() {
-    if (spinning || result || !participant) return;
+    if (spinning || result || pendingResult || !participant) return;
 
     setError("");
     setSpinning(true);
@@ -49,7 +55,6 @@ export default function ParticipantPage() {
     try {
       // The server determines the assigned partner.
       const response = await spinWheel(token);
-
       const index = names.indexOf(response.partner);
 
       if (index === -1) {
@@ -59,24 +64,36 @@ export default function ParticipantPage() {
       }
 
       const segmentAngle = 360 / names.length;
-      const targetAngle = 270 - (
-        index * segmentAngle + segmentAngle / 2 - 90
-      );
+      const sliceCenterFromTop = index * segmentAngle + segmentAngle / 2;
+      const targetAngle = (360 - sliceCenterFromTop) % 360;
 
-      setResult(response.partner);
+      // Hold result until the wheel finishes rotating
+      setPendingResult(response.partner);
 
-      setRotation(
-        rotation + 1800 + targetAngle
-      );
+      // Next animation frame ensures transition is active before angle updates
+      requestAnimationFrame(() => {
+        setRotation(1800 + targetAngle);
+      });
 
+      // Safety fallback in case onTransitionEnd doesn't fire (e.g. reduced motion)
+      fallbackTimerRef.current = setTimeout(() => {
+        setResult(response.partner);
+        setPendingResult(null);
+        setSpinning(false);
+      }, 4700);
     } catch (err) {
       setError(err.message);
       setSpinning(false);
     }
   }
 
-  function handleTransitionEnd() {
-    if (spinning && result) {
+  function handleTransitionEnd(e) {
+    if (e.propertyName !== "transform") return;
+
+    if (spinning && pendingResult) {
+      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+      setResult(pendingResult);
+      setPendingResult(null);
       setSpinning(false);
     }
   }
@@ -86,10 +103,12 @@ export default function ParticipantPage() {
   }
 
   if (error && !participant) {
-    return <main className="center-screen">
-      <h2>Invalid invitation</h2>
-      <p>{error}</p>
-    </main>;
+    return (
+      <main className="center-screen">
+        <h2>Invalid invitation</h2>
+        <p>{error}</p>
+      </main>
+    );
   }
 
   return (
@@ -119,6 +138,7 @@ export default function ParticipantPage() {
             <Wheel
               names={names}
               rotation={rotation}
+              spinning={spinning}
               onTransitionEnd={handleTransitionEnd}
             />
 

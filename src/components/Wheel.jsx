@@ -1,4 +1,3 @@
-
 import { useMemo } from "react";
 
 function polarToCartesian(cx, cy, radius, angle) {
@@ -10,7 +9,7 @@ function polarToCartesian(cx, cy, radius, angle) {
   };
 }
 
-export default function Wheel({ names, rotation, onTransitionEnd }) {
+export default function Wheel({ names, rotation, spinning, onTransitionEnd }) {
   const segments = useMemo(() => {
     const count = names.length;
 
@@ -53,7 +52,11 @@ export default function Wheel({ names, rotation, onTransitionEnd }) {
         viewBox="0 0 400 400"
         className="wheel-svg"
         style={{
-          transform: `rotate(${rotation}deg)`
+          transform: `rotate(${rotation}deg)`,
+          transition: spinning
+            ? "transform 4.5s cubic-bezier(0.15, 0.85, 0.15, 1)"
+            : "none",
+          willChange: "transform"
         }}
         onTransitionEnd={onTransitionEnd}
       >
