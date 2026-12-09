@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { spinWheel, getParticipant } from "../services/api";
-import Wheel from "../components/wheel";
+import Wheel from "../components/Wheel";
 
 export default function ParticipantPage() {
   const [params] = useSearchParams();
