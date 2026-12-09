@@ -242,4 +242,82 @@ th {
   .results-section {
     padding: 12px;
   }
+
+
+.home-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 25px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 20%, #39245e, transparent 45%),
+    #11101c;
+}
+
+.home-content {
+  width: 100%;
+  max-width: 550px;
+}
+
+.home-logo {
+  color: #a78bfa;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 5px;
+}
+
+.home-icon {
+  font-size: 65px;
+  color: #facc15;
+  margin: 30px 0 10px;
+}
+
+.home-content h1 {
+  font-size: clamp(38px, 8vw, 60px);
+  line-height: 1.1;
+}
+
+.home-content h1 span {
+  display: block;
+  color: #a78bfa;
+}
+
+.home-content > p {
+  color: #b9b4ce;
+  line-height: 1.7;
+}
+
+.home-instructions {
+  text-align: left;
+  background: #211e31;
+  border: 1px solid #38334d;
+  border-radius: 18px;
+  padding: 20px;
+  margin: 35px 0;
+}
+
+.home-instructions h3 {
+  color: #facc15;
+}
+
+.home-instructions p {
+  color: #d5d0e4;
+  font-size: 14px;
+}
+
+.home-note {
+  font-size: 13px;
+}
+
+.admin-button {
+  margin-top: 20px;
+  padding: 13px 25px;
+  color: white;
+  background: #7c3aed;
+  border: none;
+  border-radius: 30px;
+}
+
 }
