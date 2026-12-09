@@ -12,12 +12,13 @@ export default function ParticipantPage() {
   const [result, setResult] = useState(null);
   const [pendingResult, setPendingResult] = useState(null);
   const [rotation, setRotation] = useState(0);
+  const [phase, setPhase] = useState("idle"); // "idle" | "windup" | "landing"
 
   const [loading, setLoading] = useState(true);
-  const [spinning, setSpinning] = useState(false);
   const [error, setError] = useState("");
 
   const fallbackTimerRef = useRef(null);
+  const isSpinning = phase !== "idle";
 
   useEffect(() => {
     async function initialize() {
@@ -47,19 +48,25 @@ export default function ParticipantPage() {
   }, [token]);
 
   async function handleSpin() {
-    if (spinning || result || pendingResult || !participant) return;
+    if (isSpinning || result || pendingResult || !participant) return;
 
     setError("");
-    setSpinning(true);
+
+    // 1. Start spinning immediately on click (slow -> fast wind-up)
+    const windupTarget = rotation + 720;
+    setPhase("windup");
+    requestAnimationFrame(() => {
+      setRotation(windupTarget);
+    });
 
     try {
-      // The server determines the assigned partner.
+      // 2. Fetch the assigned partner while the wheel is already accelerating
       const response = await spinWheel(token);
       const index = names.indexOf(response.partner);
 
       if (index === -1) {
         setResult(response.partner);
-        setSpinning(false);
+        setPhase("idle");
         return;
       }
 
@@ -67,34 +74,39 @@ export default function ParticipantPage() {
       const sliceCenterFromTop = index * segmentAngle + segmentAngle / 2;
       const targetAngle = (360 - sliceCenterFromTop) % 360;
 
-      // Hold result until the wheel finishes rotating
-      setPendingResult(response.partner);
+      // Always spin forward from windupTarget + 6 full rotations (2160 deg)
+      const baseTurns = Math.ceil(windupTarget / 360) * 360 + 2160;
+      const finalRotation = baseTurns + targetAngle;
 
-      // Next animation frame ensures transition is active before angle updates
+      setPendingResult(response.partner);
+      setPhase("landing");
+
       requestAnimationFrame(() => {
-        setRotation(1800 + targetAngle);
+        setRotation(finalRotation);
       });
 
-      // Safety fallback in case onTransitionEnd doesn't fire (e.g. reduced motion)
+      // Fallback timer in case onTransitionEnd does not fire
       fallbackTimerRef.current = setTimeout(() => {
         setResult(response.partner);
         setPendingResult(null);
-        setSpinning(false);
-      }, 4700);
+        setPhase("idle");
+      }, 5000);
     } catch (err) {
       setError(err.message);
-      setSpinning(false);
+      setPhase("idle");
+      setRotation(0);
     }
   }
 
   function handleTransitionEnd(e) {
     if (e.propertyName !== "transform") return;
 
-    if (spinning && pendingResult) {
+    // Only finish when the final landing phase completes
+    if (phase === "landing" && pendingResult) {
       if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
       setResult(pendingResult);
       setPendingResult(null);
-      setSpinning(false);
+      setPhase("idle");
     }
   }
 
@@ -138,16 +150,16 @@ export default function ParticipantPage() {
             <Wheel
               names={names}
               rotation={rotation}
-              spinning={spinning}
+              phase={phase}
               onTransitionEnd={handleTransitionEnd}
             />
 
             <button
               className="spin-button"
               onClick={handleSpin}
-              disabled={spinning || names.length < 2}
+              disabled={isSpinning || names.length < 2}
             >
-              {spinning ? "SPINNING..." : "SPIN THE WHEEL"}
+              {isSpinning ? "SPINNING..." : "SPIN THE WHEEL"}
             </button>
 
             {error && <p className="error">{error}</p>}
