@@ -10,15 +10,14 @@ export default function ParticipantPage() {
   const [participant, setParticipant] = useState(null);
   const [names, setNames] = useState([]);
   const [result, setResult] = useState(null);
-  const [pendingResult, setPendingResult] = useState(null);
   const [rotation, setRotation] = useState(0);
-  const [phase, setPhase] = useState("idle"); // "idle" | "windup" | "landing"
+  const [spinning, setSpinning] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fallbackTimerRef = useRef(null);
-  const isSpinning = phase !== "idle";
+  const rafRef = useRef(null);
+  const currentAngleRef = useRef(0);
 
   useEffect(() => {
     async function initialize() {
@@ -43,70 +42,90 @@ export default function ParticipantPage() {
     initialize();
 
     return () => {
-      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, [token]);
 
   async function handleSpin() {
-    if (isSpinning || result || pendingResult || !participant) return;
+    if (spinning || result || !participant) return;
 
     setError("");
+    setSpinning(true);
 
-    // 1. Start spinning immediately on click (slow -> fast wind-up)
-    const windupTarget = rotation + 720;
-    setPhase("windup");
-    requestAnimationFrame(() => {
-      setRotation(windupTarget);
-    });
+    // Phase 1: Smooth acceleration from 0 up to cruising speed (22 deg/frame)
+    // Keeps spinning seamlessly until the server responds—never stops mid-spin!
+    let velocity = 0.5;
+    const maxVelocity = 22;
+    let lastTime = performance.now();
+
+    function spinLoop(now) {
+      const dt = Math.min((now - lastTime) / 16.67, 2); // normalize to 60fps
+      lastTime = now;
+
+      velocity = Math.min(maxVelocity, velocity + 0.35 * dt);
+      currentAngleRef.current += velocity * dt;
+      setRotation(currentAngleRef.current);
+
+      rafRef.current = requestAnimationFrame(spinLoop);
+    }
+
+    rafRef.current = requestAnimationFrame(spinLoop);
 
     try {
-      // 2. Fetch the assigned partner while the wheel is already accelerating
       const response = await spinWheel(token);
       const index = names.indexOf(response.partner);
 
       if (index === -1) {
+        cancelAnimationFrame(rafRef.current);
         setResult(response.partner);
-        setPhase("idle");
+        setSpinning(false);
         return;
       }
 
+      // Calculate exact landing angle from wherever the wheel currently is
       const segmentAngle = 360 / names.length;
       const sliceCenterFromTop = index * segmentAngle + segmentAngle / 2;
-      const targetAngle = (360 - sliceCenterFromTop) % 360;
+      const desiredMod = ((360 - sliceCenterFromTop) % 360 + 360) % 360;
 
-      // Always spin forward from windupTarget + 6 full rotations (2160 deg)
-      const baseTurns = Math.ceil(windupTarget / 360) * 360 + 2160;
-      const finalRotation = baseTurns + targetAngle;
+      const currentAngle = currentAngleRef.current;
+      const currentMod = ((currentAngle % 360) + 360) % 360;
+      const deltaToTarget = (desiredMod - currentMod + 360) % 360;
 
-      setPendingResult(response.partner);
-      setPhase("landing");
+      // Add 4 full rotations + exact delta so it decelerates smoothly to a stop
+      const startAngle = currentAngle;
+      const totalTravel = 360 * 4 + deltaToTarget;
+      const decelDuration = 4200; // ms
+      const decelStart = performance.now();
 
-      requestAnimationFrame(() => {
-        setRotation(finalRotation);
-      });
+      cancelAnimationFrame(rafRef.current);
 
-      // Fallback timer in case onTransitionEnd does not fire
-      fallbackTimerRef.current = setTimeout(() => {
-        setResult(response.partner);
-        setPendingResult(null);
-        setPhase("idle");
-      }, 5000);
+      function decelerateLoop(now) {
+        const elapsed = now - decelStart;
+        const t = Math.min(elapsed / decelDuration, 1);
+
+        // Quartic ease-out: matches cruising speed at t=0, glides to a gentle stop at t=1
+        const easeOut = 1 - Math.pow(1 - t, 4);
+        const nextAngle = startAngle + totalTravel * easeOut;
+
+        currentAngleRef.current = nextAngle;
+        setRotation(nextAngle);
+
+        if (t < 1) {
+          rafRef.current = requestAnimationFrame(decelerateLoop);
+        } else {
+          // Brief 600ms pause so the user sees the pointer resting on their match
+          setTimeout(() => {
+            setResult(response.partner);
+            setSpinning(false);
+          }, 600);
+        }
+      }
+
+      rafRef.current = requestAnimationFrame(decelerateLoop);
     } catch (err) {
+      cancelAnimationFrame(rafRef.current);
       setError(err.message);
-      setPhase("idle");
-      setRotation(0);
-    }
-  }
-
-  function handleTransitionEnd(e) {
-    if (e.propertyName !== "transform") return;
-
-    // Only finish when the final landing phase completes
-    if (phase === "landing" && pendingResult) {
-      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
-      setResult(pendingResult);
-      setPendingResult(null);
-      setPhase("idle");
+      setSpinning(false);
     }
   }
 
@@ -147,19 +166,14 @@ export default function ParticipantPage() {
               Ready to discover your partner?
             </p>
 
-            <Wheel
-              names={names}
-              rotation={rotation}
-              phase={phase}
-              onTransitionEnd={handleTransitionEnd}
-            />
+            <Wheel names={names} rotation={rotation} />
 
             <button
               className="spin-button"
               onClick={handleSpin}
-              disabled={isSpinning || names.length < 2}
+              disabled={spinning || names.length < 2}
             >
-              {isSpinning ? "SPINNING..." : "SPIN THE WHEEL"}
+              {spinning ? "SPINNING..." : "SPIN THE WHEEL"}
             </button>
 
             {error && <p className="error">{error}</p>}

@@ -9,12 +9,7 @@ function polarToCartesian(cx, cy, radius, angle) {
   };
 }
 
-export default function Wheel({
-  names,
-  rotation,
-  phase, // "idle" | "windup" | "landing"
-  onTransitionEnd
-}) {
+export default function Wheel({ names, rotation }) {
   const segments = useMemo(() => {
     const count = names.length;
 
@@ -49,15 +44,6 @@ export default function Wheel({
 
   const fontSize = Math.max(8, Math.min(15, 120 / names.length));
 
-  // Phase 1 (windup): accelerates immediately when clicked while API responds
-  // Phase 2 (landing): hits peak speed and glides slowly onto the target slice
-  const transition =
-    phase === "windup"
-      ? "transform 2.5s cubic-bezier(0.45, 0.05, 0.85, 0.4)"
-      : phase === "landing"
-      ? "transform 4.8s cubic-bezier(0.2, 0.85, 0.12, 1)"
-      : "none";
-
   return (
     <div className="wheel-container">
       <div className="wheel-pointer" />
@@ -67,10 +53,8 @@ export default function Wheel({
         className="wheel-svg"
         style={{
           transform: `rotate(${rotation}deg)`,
-          transition,
           willChange: "transform"
         }}
-        onTransitionEnd={onTransitionEnd}
       >
         <circle cx="200" cy="200" r="193" fill="#17152B" />
 
