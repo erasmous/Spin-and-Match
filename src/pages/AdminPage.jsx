@@ -7,6 +7,7 @@ export default function AdminPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
 
   async function refresh() {
     try {
@@ -34,6 +35,13 @@ export default function AdminPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleCopyLink(id, link) {
+    if (!link) return;
+    navigator.clipboard.writeText(link);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
   }
 
   useEffect(() => {
@@ -69,6 +77,8 @@ export default function AdminPage() {
     );
   }
 
+  const participants = data?.participants || [];
+
   return (
     <main className="admin-page">
       <header className="admin-header">
@@ -96,10 +106,86 @@ export default function AdminPage() {
             </div>
           </section>
 
+          {/* Registered Participants Directory */}
+          <section className="results-section" style={{ marginBottom: "28px" }}>
+            <div className="results-header">
+              <h2>📋 Registered Participants ({participants.length})</h2>
+              <button onClick={refresh}>Refresh</button>
+            </div>
+
+            <div className="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Participant Name</th>
+                    <th>Wishlist Gift</th>
+                    <th>Status</th>
+                    <th>Assigned Partner</th>
+                    <th>Invitation Link</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {participants.map((person, index) => (
+                    <tr key={person.id || index}>
+                      <td>{index + 1}</td>
+                      <td>
+                        <strong>{person.name}</strong>
+                      </td>
+                      <td className="wishlist-cell">{person.wishlist}</td>
+                      <td>
+                        <span
+                          className={`status-badge status-${person.status.toLowerCase()}`}
+                        >
+                          {person.status}
+                        </span>
+                      </td>
+                      <td className="partner-cell">
+                        {person.assignedPartnerName}
+                      </td>
+                      <td>
+                        {person.accessLink ? (
+                          <div className="link-actions">
+                            <button
+                              type="button"
+                              className="copy-link-btn"
+                              onClick={() =>
+                                handleCopyLink(person.id, person.accessLink)
+                              }
+                            >
+                              {copiedId === person.id ? "✓ Copied" : "Copy Link"}
+                            </button>
+                            <a
+                              href={person.accessLink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="open-link-anchor"
+                            >
+                              Open ↗
+                            </a>
+                          </div>
+                        ) : (
+                          <span className="muted-text">No link</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+
+                  {participants.length === 0 && (
+                    <tr>
+                      <td colSpan="6">No participants registered yet.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Completed Spin Logs */}
           <section className="results-section">
             <div className="results-header">
-              <h2>🎁 Exchange Gift Pairings</h2>
-              <button onClick={refresh}>Refresh</button>
+              <h2>🎁 Completed Exchange Gift Pairings</h2>
             </div>
 
             <div className="table-wrapper">

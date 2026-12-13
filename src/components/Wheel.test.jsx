@@ -23,4 +23,17 @@ describe("Wheel Component", () => {
     const svg = container.querySelector(".wheel-svg");
     expect(svg).toHaveStyle({ transform: "rotate(720deg)" });
   });
+
+  it("rotates each name along its slice and keeps left-side labels upright", () => {
+    const { container } = render(
+      <Wheel names={["Top", "Right", "Bottom", "Left"]} rotation={0} />
+    );
+    const labels = container.querySelectorAll("text");
+
+    expect(labels).toHaveLength(4);
+    expect(labels[0].getAttribute("transform")).toMatch(/^rotate\(-45,/);
+    expect(labels[1].getAttribute("transform")).toMatch(/^rotate\(45,/);
+    expect(labels[2].getAttribute("transform")).toMatch(/^rotate\(315,/);
+    expect(labels[3].getAttribute("transform")).toMatch(/^rotate\(405,/);
+  });
 });
