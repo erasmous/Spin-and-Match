@@ -30,7 +30,9 @@ describe("AdminPage", () => {
     await user.click(screen.getByRole("button", { name: /ENTER DASHBOARD/i }));
 
     expect(await screen.findByText("Exchange Gift Draw Monitor")).toBeInTheDocument();
-    expect(screen.getByText("Wishlist Gift")).toBeInTheDocument();
+    expect(screen.getAllByText("Wishlist Gift")).toHaveLength(2);
+    expect(screen.getByText("Giver (Spinner)").closest("th")).toBeInTheDocument();
+    expect(screen.getByText("Recipient (Drawn Partner)").closest("th")).toBeInTheDocument();
     expect(screen.getByText("Glenn")).toBeInTheDocument();
     expect(screen.getByText("Perfume or Cap")).toBeInTheDocument();
   });
